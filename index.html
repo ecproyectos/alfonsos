@@ -1036,11 +1036,12 @@ function viewCierre(){
   var agg={};sales.forEach(function(s){s.items.forEach(function(i){var a=agg[i.name]||(agg[i.name]={q:0,m:0});a.q+=i.qty;a.m+=i.qty*i.price;});});
   var top=Object.keys(agg).map(function(k){return {n:k,q:agg[k].q,m:agg[k].m};}).sort(function(a,b){return b.m-a.m;}).slice(0,5);
   var low=products().filter(function(p){return stockOf(p.id)<=minOf(p);}).sort(function(a,b){return stockOf(a.id)-stockOf(b.id);});
+  var adm=role()==='admin';
   var h='<div class="daynav"><button class="btn" data-act="day-prev">‹</button><input type="date" id="dayin" value="'+day+'"><button class="btn" data-act="day-next">›</button><button class="btn" data-act="day-today">Hoy</button></div><div class="muted center cap">'+esc(label)+'</div>';
-  h+='<div class="card kpis"><div><small>Ventas</small><b>'+fmt(total)+'</b></div><div><small>Tickets</small><b>'+sales.length+'</b></div><div><small>Ganancia neta</small><b class="'+(net>=0?'pos':'neg')+'">'+fmt(net)+'</b></div></div>';
+  h+='<div class="card kpis"><div><small>Ventas</small><b>'+fmt(total)+'</b></div><div><small>Tickets</small><b>'+sales.length+'</b></div>'+(adm?'<div><small>Ganancia neta</small><b class="'+(net>=0?'pos':'neg')+'">'+fmt(net)+'</b></div>':'')+'</div>';
   h+='<div class="card"><h4>Cobrado en el día</h4>'+row('Efectivo CUP (neto de vueltos)',money(cupNet))+row('Dólares',fmt(usd)+' USD')+row('Transferencias',money(tr))+row('Total (dólares a '+fmt(rate())+')',money(r2(cupNet+tr+usd*rate())),'sum')+'</div>';
   h+=cajaCard(day);
-  h+='<div class="card"><h4>Ganancia del día</h4>'+row('Ventas',money(total))+row('− Costo de lo vendido',money(cogs),'sub')+row('Ganancia bruta',money(gross),'sum')+
+  if(adm)h+='<div class="card"><h4>Ganancia del día</h4>'+row('Ventas',money(total))+row('− Costo de lo vendido',money(cogs),'sub')+row('Ganancia bruta',money(gross),'sum')+
     (comm?row('− Comisión ('+fmt(S.settings.commission)+'%)',money(comm),'sub'):'')+(pay?row('− Salario diario',money(pay),'sub'):'')+(rent?row('− Renta diaria',money(rent),'sub'):'')+(ex?row('− Gastos',money(ex),'sub'):'')+
     row('Ganancia neta','<span class="'+(net>=0?'pos':'neg')+'">'+money(net)+'</span>','sum')+'</div>';
   h+='<div class="card"><h4>Gastos del día</h4>'+(exps.length?exps.map(function(e){return '<div class="row"><span>'+esc(e.desc)+'</span><span>'+money(e.amount)+' <button class="chip" data-act="exp-del" data-id="'+e.id+'">✕</button></span></div>';}).join(''):'<p class="muted" style="margin:0 0 6px">Sin gastos registrados.</p>')+'<button class="btn" data-act="exp-new">+ Gasto</button></div>';
