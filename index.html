@@ -967,30 +967,40 @@ function cajaCalc(T){
 }
 function eqCUP(o){return r2(o.cup+o.tr+o.usd*rate());}
 function lst(o){var t=[];if(o.cup)t.push(fmt(o.cup)+' CUP');if(o.usd)t.push(fmt(o.usd)+' USD');if(o.tr)t.push(fmt(o.tr)+' transf.');return t.join(' · ')||'0';}
+function apertura(){var v=+S.settings.cajaFondo;return v>0?v:3000;}
+function cajaDay(day,T){
+  var o=openTs(),R={ap:apertura(),ven:z3(),gas:z3(),com:z3(),min:z3(),mout:z3(),exp:z3()},k,x;
+  for(k in S.sales){x=S.sales[k];if(x.del||x.day!==day||x.ts>T)continue;R.ven.cup+=(x.pay.cup||0)-(x.change||0);R.ven.usd+=x.pay.usd||0;R.ven.tr+=x.pay.tr||0;}
+  for(k in S.expenses){x=S.expenses[k];var ea=expAcct(x);if(x.del||!ea||isF(ea)||x.day!==day||x.ts>T)continue;R.gas[ea]+=x.amount;}
+  for(k in S.entries){x=S.entries[k];var ep=entPay(x);if(x.del||x.ts<o||x.ts>T||x.fund==='aporte'||isF(ep)||(x.type!=='entrada'&&x.type!=='inicial')||dayKey(x.ts)!==day)continue;R.com[ep]+=x.qty*(x.cost||0);}
+  for(k in S.caja){x=S.caja[k];if(x.del||x.kind!=='mov'||isF(x.acct)||x.day!==day||x.ts>T)continue;if(x.amount>=0)R.min[x.acct]+=x.amount;else R.mout[x.acct]-=x.amount;}
+  ['cup','usd','tr'].forEach(function(c){R.exp[c]=r2((c==='cup'?R.ap:0)+R.ven[c]+R.min[c]-R.gas[c]-R.com[c]-R.mout[c]);});
+  return R;
+}
 function cajaCard(day){
-  var today=dayKey(Date.now()),T=day===today?Date.now():eod(day),R=cajaCalc(T),E=R.exp,F=R.fondo;
-  var h='<div class="card"><h4>Caja '+(day===today?'ahora':'al cerrar ese día')+'</h4>'+row('Efectivo CUP',money(E.cup))+row('Dólares',fmt(E.usd)+' USD')+row('Transferencias',money(E.tr))+row('Total',money(eqCUP(E)),'sum');
-  h+='<p class="help" style="margin:6px 0 8px">'+(R.arq?'Desde el arqueo del '+shortDate(R.arq.ts)+' a las '+hhmm(R.arq.ts)+'.':'Aún no hay arqueos. Haz el primero contando todo el dinero: ese será el saldo de partida.')+'</p>';
-  if(R.arq){var rr=function(l,o,neg){var t=lst(o);return t!=='0'?row((neg?'− ':'+ ')+l,t,neg?'sub':''):'';};
-    h+=row('Quedó después del arqueo',lst(R.base))+rr('Ventas',R.ven)+rr('Entradas',R.min)+rr('Gastos',R.gas,1)+rr('Compras',R.com,1)+rr('Pagos y pases al fondo',R.mout,1);}
+  var adm=role()==='admin',today=dayKey(Date.now()),T=day===today?Date.now():eod(day),R=cajaDay(day,T),E=R.exp,F=cajaCalc(T).fondo;
+  var rr=function(l,o,neg){var t=lst(o);return t!=='0'?row((neg?'− ':'+ ')+l,t,neg?'sub':''):'';};
+  var h='<div class="card"><h4>Caja del día</h4>'+row('Fondo de cambio al abrir',money(R.ap))+rr('Ventas',R.ven)+rr('Entradas',R.min)+rr('Gastos',R.gas,1)+rr('Compras',R.com,1)+rr('Pagos y pases al fondo',R.mout,1)+
+    '<div class="row sum"><span>'+(day===today?'Debería haber ahora':'Quedó al final del día')+'</span><span>'+lst(E)+'</span></div>';
   var la=lastArq(Date.now());
   if(day===today){
-    if(la&&!la.closed)h+='<button class="btn primary" data-act="close-open" style="width:100%;margin-top:8px">Cerrar caja: pagos y pase al fondo</button>';
-    h+='<button class="btn'+(la&&!la.closed?'':' primary')+'" data-act="arq-open" style="width:100%;margin-top:8px">Hacer arqueo</button>';
+    var canClose=la&&!la.closed&&(adm||dayKey(la.ts)===today);
+    if(canClose)h+='<button class="btn primary" data-act="close-open" style="width:100%;margin-top:8px">Cerrar caja: pagos y pase al fondo</button>';
+    h+='<button class="btn'+(canClose?'':' primary')+'" data-act="arq-open" style="width:100%;margin-top:8px">Hacer arqueo</button>';
   }
   h+='<button class="btn" data-act="mov-new" style="width:100%;margin-top:8px">+ Pago o movimiento</button>';
   var movs=Object.keys(S.caja).map(function(k){return S.caja[k];}).filter(function(c){return !c.del&&c.kind==='mov'&&c.day===day&&!(c.grp&&isF(c.acct)&&c.cat==='tofondo')&&!(c.grp&&!isF(c.acct)&&c.cat==='fromfondo');}).sort(function(a,b){return b.ts-a.ts;});
   if(movs.length)h+='<div style="margin-top:10px">'+movs.map(function(m){var u=m.acct==='usd'||m.acct==='fusd';return '<div class="row"><span>'+esc(m.desc)+' <small class="muted">'+hhmm(m.ts)+' · '+ACCT[m.acct]+'</small></span><span class="'+(m.amount<0?'neg':'pos')+'">'+(m.amount<0?'−':'+')+(u?fmt(Math.abs(m.amount))+' USD':money(Math.abs(m.amount)))+' <button class="chip" data-act="mov-del" data-id="'+m.id+'">✕</button></span></div>';}).join('')+'</div>';
   h+='</div>';
   if(role()==='admin')h+='<div class="card"><h4>Fondo de inversión (guardado)</h4>'+row('Efectivo',money(F.cup))+row('Dólares',fmt(F.usd)+' USD')+row('Transferencias',money(F.tr))+row('Total',money(eqCUP(F)),'sum')+'<p class="help" style="margin:6px 0 0">Recibe lo que sobra de la caja al cerrar. De aquí salen las compras de mercancía, otros gastos y, más adelante, los repartos.</p></div>';
-  var arqs=arqList().reverse();
+  var arqs=arqList().reverse();if(!adm)arqs=arqs.filter(function(a){return dayKey(a.ts)===day;});
   if(arqs.length){var acc=0;arqs.forEach(function(a){if(!a.first)acc+=eqCUP(a.dif);});acc=r2(acc);
-    h+='<div class="card"><h4>Arqueos</h4>'+row('Diferencia acumulada','<span class="'+(acc<0?'neg':acc>0?'pos':'')+'">'+(acc<0?'Faltan ':acc>0?'Sobran ':'')+money(Math.abs(acc))+'</span>','sum')+arqs.slice(0,10).map(function(a){var d=eqCUP(a.dif);return '<div class="row"><span>'+shortDate(a.ts)+' '+hhmm(a.ts)+(a.who?' <small class="muted">· '+esc(a.who.split('@')[0])+'</small>':'')+(a.note?'<br><small class="muted">'+esc(a.note)+'</small>':'')+'</span><span>'+(a.first?'<small class="muted">Saldo inicial</small> '+money(eqCUP(a.cnt)):Math.abs(d)<0.5?'<span class="pos">Cuadra</span>':'<span class="'+(d<0?'neg':'pos')+'">'+(d<0?'Faltan ':'Sobran ')+money(Math.abs(d))+'</span>')+'</span></div>';}).join('')+'</div>';}
+    h+='<div class="card"><h4>Arqueos</h4>'+(adm?row('Diferencia acumulada','<span class="'+(acc<0?'neg':acc>0?'pos':'')+'">'+(acc<0?'Faltan ':acc>0?'Sobran ':'')+money(Math.abs(acc))+'</span>','sum'):'')+arqs.slice(0,10).map(function(a){var d=eqCUP(a.dif);return '<div class="row"><span>'+shortDate(a.ts)+' '+hhmm(a.ts)+(a.who?' <small class="muted">· '+esc(a.who.split('@')[0])+'</small>':'')+(a.note?'<br><small class="muted">'+esc(a.note)+'</small>':'')+'</span><span>'+(a.first?'<small class="muted">Saldo inicial</small> '+money(eqCUP(a.cnt)):Math.abs(d)<0.5?'<span class="pos">Cuadra</span>':'<span class="'+(d<0?'neg':'pos')+'">'+(d<0?'Faltan ':'Sobran ')+money(Math.abs(d))+'</span>')+'</span></div>';}).join('')+'</div>';}
   return h;
 }
 function openArqueo(){
-  var R=cajaCalc(Date.now()),E=R.exp;ui.arq={exp:E,first:!R.arq};
-  openModal('<h3>Arqueo de caja</h3><p class="help">'+(R.arq?'Cuenta el dinero de la caja y escribe lo que hay de verdad.':'Primer arqueo: cuenta todo el dinero. Será el saldo de partida.')+'</p>'+
+  var E=cajaDay(dayKey(Date.now()),Date.now()).exp,R={arq:true};ui.arq={exp:E,first:false};
+  openModal('<h3>Arqueo de caja</h3><p class="help">'+'Cuenta el dinero de la caja (incluido el fondo de cambio) y escribe lo que hay de verdad.'+'</p>'+
     '<label>Efectivo CUP contado'+(R.arq?' <small class="muted">(debería haber '+fmt(E.cup)+')</small>':'')+'<input id="q-cup" inputmode="decimal"></label>'+
     '<label>Dólares contados'+(R.arq?' <small class="muted">(debería haber '+fmt(E.usd)+')</small>':'')+'<input id="q-usd" inputmode="decimal"></label>'+
     '<label>Transferencias recibidas'+(R.arq?' <small class="muted">(debería haber '+fmt(E.tr)+')</small>':'')+'<input id="q-tr" inputmode="decimal"></label>'+
@@ -1005,7 +1015,7 @@ function arqPrev(){
   var t=eqCUP(d);
   b.innerHTML=row('Efectivo CUP',f(d.cup,'CUP'))+row('Dólares',f(d.usd,'USD'))+row('Transferencias',f(d.tr,'CUP'))+row('Total',Math.abs(t)<0.5?'<span class="pos">Cuadra</span>':'<span class="'+(t<0?'neg':'pos')+'">'+(t<0?'Faltan ':'Sobran ')+money(Math.abs(t))+'</span>','sum');
 }
-function closeFondo(){var v=0;try{v=+localStorage.getItem('mercado.fondoCambio');}catch(e){}return v>0?v:3000;}
+function closeFondo(){return apertura();}
 function openClose(){
   var a=lastArq(Date.now());if(!a){toast('Primero haz el arqueo');return;}
   var d=dayKey(a.ts),st=dayStats(d),E=Object.assign(z3(),a.cnt);
