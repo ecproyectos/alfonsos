@@ -1093,15 +1093,18 @@ function viewInvest(){
   var groups={},order=[],named=false;
   ap.forEach(function(a){var k=a.who||'Sin nombre';if(a.who)named=true;if(!groups[k]){groups[k]={m:0,u:0};order.push(k);}groups[k].m+=a.amount;groups[k].u+=a.usd||0;});
   if(named&&tAp>0)h+='<div class="card"><h4>Por inversionista</h4>'+order.map(function(k){var g=groups[k];return row('<b>'+esc(k)+'</b> <small class="muted">'+Math.round(g.m/tAp*100)+'%</small>',money(g.m)+(g.u?' · '+fmt(g.u)+' USD':''));}).join('')+'</div>';
-  h+='<div class="card" style="padding-bottom:10px"><h4>Aportes de capital</h4>'+(ap.length?ap.map(function(a){
+  var cAp='<div class="card" style="padding-bottom:10px"><h4>Aportes de capital</h4>'+(ap.length?ap.map(function(a){
     return '<button class="item" data-act="inv-edit" data-id="'+a.id+'"><div><b>'+esc(a.who||a.desc)+'</b><small>'+(a.who?esc(a.desc)+' · ':'')+shortDate(a.ts)+(a.usd?' · '+fmt(a.usd)+' USD × '+fmt(a.rate):'')+(a.from?' · préstamo de '+esc(a.from)+' devuelto':'')+'</small></div><b>'+money(a.amount)+'</b></button>';
   }).join('')+row('Total aportado',money(tAp)+(tUsd?' · '+fmt(tUsd)+' USD':''),'sum'):'<p class="muted" style="margin:0 0 6px">Aún no hay aportes.</p>')+'<button class="btn" data-act="inv-aporte" style="width:100%;margin-top:8px">+ Agregar aporte</button>'+(whoNames().length>1?'<button class="btn" data-act="repay-open" style="width:100%;margin-top:8px">Un inversionista devuelve el préstamo de otro</button>':'')+'</div>';
-  h+='<div class="card" style="padding-bottom:10px"><h4>En qué se invirtió</h4>'+ga.map(function(g){
+  var cGa='<div class="card" style="padding-bottom:10px"><h4>En qué se invirtió</h4>'+ga.map(function(g){
     return '<button class="item" data-act="inv-edit" data-id="'+g.id+'"><div><b>'+esc(g.desc)+'</b><small>'+shortDate(g.ts)+(g.usd?' · '+fmt(g.usd)+' USD × '+fmt(g.rate):'')+'</small></div><b>'+money(g.amount)+'</b></button>';
   }).join('')+(mi.n?row('Mercancía inicial <small class="muted">('+mi.n+' productos)</small>',money(mi.total))+(mi.arch>0?'<p class="help" style="margin:4px 0 8px">Incluye '+money(mi.arch)+' de productos agotados. Revísalos en Inventario → Agotados.</p>':''):'')+(mi.nuevo>0?row('Mercancía con dinero nuevo <small class="muted">(después de abrir)</small>',money(mi.nuevo)):'')+row('Total invertido',money(tInv),'sum')+'<button class="btn" data-act="inv-gasto" style="width:100%;margin-top:8px">+ Agregar gasto de inversión</button></div>';
   var opened=openTs(),buys=opened===Infinity?[]:Object.keys(S.entries).map(function(k){return S.entries[k];}).filter(function(e){return !e.del&&(e.type==='entrada'||e.type==='inicial')&&e.ts>=opened&&e.qty*(e.cost||0)>0;}).sort(function(a,b){return b.ts-a.ts;});
   var reinv=r2(sum(buys.filter(function(e){return fundOf(e)==='ventas';}),function(e){return e.qty*(e.cost||0);}));
-  h+='<div class="card"><h4>Compras después de abrir</h4>'+(opened===Infinity?'<p class="help" style="margin:0">El mercado aún no ha abierto: lo que compres ahora cuenta como <b>mercancía inicial</b>. Cuando haya ventas, las compras nuevas aparecerán aquí.</p>':row('Reinversión (con dinero de las ventas)',money(reinv),'sum')+row('Con dinero nuevo (cuenta como inversión)',money(mi.nuevo))+'<p class="help" style="margin:6px 0 8px">Toca una compra para cambiar con qué dinero se pagó. Si fue con dinero nuevo, anota también el aporte arriba.</p>'+buys.slice(0,40).map(function(e){var p=S.products[e.pid],ap=fundOf(e)==='aporte';return '<button class="item" data-act="fund-tog" data-id="'+e.id+'"><div><b>'+esc(p?p.name:'Producto')+'</b><small>'+shortDate(e.ts)+' · '+(ap?'<span style="color:var(--g)">Dinero nuevo</span>':'Reinversión')+'</small></div><b>'+money(r2(e.qty*(e.cost||0)))+'</b></button>';}).join(''))+'</div>';
+  var cCo='<div class="card"><h4>Compras después de abrir</h4>'+(opened===Infinity?'<p class="help" style="margin:0">El mercado aún no ha abierto: lo que compres ahora cuenta como <b>mercancía inicial</b>. Cuando haya ventas, las compras nuevas aparecerán aquí.</p>':row('Reinversión (con dinero de las ventas)',money(reinv),'sum')+row('Con dinero nuevo (cuenta como inversión)',money(mi.nuevo))+'<p class="help" style="margin:6px 0 8px">Toca una compra para cambiar con qué dinero se pagó. Si fue con dinero nuevo, anota también el aporte arriba.</p>'+buys.slice(0,40).map(function(e){var p=S.products[e.pid],ap=fundOf(e)==='aporte';return '<button class="item" data-act="fund-tog" data-id="'+e.id+'"><div><b>'+esc(p?p.name:'Producto')+'</b><small>'+shortDate(e.ts)+' · '+(ap?'<span style="color:var(--g)">Dinero nuevo</span>':'Reinversión')+'</small></div><b>'+money(r2(e.qty*(e.cost||0)))+'</b></button>';}).join(''))+'</div>';
+  var subs={ap:['Aportes de capital',cAp,money(tAp)],ga:['En qué se invirtió',cGa,money(tInv)],co:['Compras después de abrir',cCo,opened===Infinity?'':money(r2(reinv+mi.nuevo))]};
+  if(ui.invSub&&subs[ui.invSub]){var sb=subs[ui.invSub];return '<button class="btn" data-act="inv-sub" data-k="" style="margin-bottom:10px">‹ Volver a Inversión</button>'+sb[1];}
+  h+='<div class="card" style="padding:4px 14px">'+['ap','ga','co'].map(function(k){var sb=subs[k];return '<button class="item" data-act="inv-sub" data-k="'+k+'"><div><b>'+sb[0]+'</b></div><b>'+sb[2]+' <span class="muted">›</span></b></button>';}).join('')+'</div>';
   var nw=new Date(),d0=new Date(nw.getFullYear(),nw.getMonth(),nw.getDate()).getTime(),w0=d0-((nw.getDay()+6)%7)*864e5,m0=new Date(nw.getFullYear(),nw.getMonth(),1).getTime();
   var per=[['Hoy',d0],['Esta semana',w0],['Este mes',m0],['Total',0]].map(function(x){var days={},n=0;Object.keys(S.sales).forEach(function(k){var t=S.sales[k];if(t.del||t.ts<x[1])return;n++;days[t.day]=1;});
     if(x[1]===d0)days[dayKey(d0)]=1;var o={l:x[0],n:n,v:0,g:0,c:0,p:0,e:0,net:0};Object.keys(days).forEach(function(d){var st=dayStats(d);o.v+=st.total;o.g+=st.gross;o.c+=st.comm;o.p+=st.pay+st.rent;o.e+=st.ex;o.net+=st.net;});
@@ -1353,7 +1356,7 @@ function doReprice(){
   return n;
 }
 var H={
-  go:function(t){if(role()==='seller'&&t.dataset.tab!=='caja'&&t.dataset.tab!=='cierre'&&t.dataset.tab!=='ped')return;ui.tab=t.dataset.tab;closeModal();render();window.scrollTo(0,0);},
+  go:function(t){if(role()==='seller'&&t.dataset.tab!=='caja'&&t.dataset.tab!=='cierre'&&t.dataset.tab!=='ped')return;ui.tab=t.dataset.tab;ui.invSub=null;closeModal();render();window.scrollTo(0,0);},
   cat:function(t){ui.cat=t.dataset.cat;render();},
   add:function(t){
     var p=S.products[t.dataset.id];if(!p)return;
@@ -1379,6 +1382,7 @@ var H={
   'prod-edit':function(t){openProduct(t.dataset.id);},
   'prod-save':function(t){saveProduct(t.dataset.id||null);},
   'modal-close':function(){closeModal();},
+  'inv-sub':function(t){ui.invSub=t.dataset.k||null;render();window.scrollTo(0,0);},
   'init-fix':function(){var f=ui.initFix;if(!f)return;f.ids.forEach(function(k){var e=S.entries[k];if(e)put('entries',Object.assign({},e,{cost:f.cost}));});ui.initFix=null;closeModal();toast('Compra inicial actualizada a '+fmt(f.cost));},
   'prod-restore':function(t){var p=S.products[t.dataset.id];if(!p)return;put('products',Object.assign({},p,{del:false}));render();toast('Producto restaurado');},
   'repay-open':function(){openRepay();},
