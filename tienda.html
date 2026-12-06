@@ -192,7 +192,7 @@ function rowOf(it){
   var low=it.avail<=3&&it.unit!=='kg';
   return '<div class="row"><div><div class="nm">'+esc(it.name)+'</div><span class="pr">'+priceTxt(it)+'</span>'+(low?' <small style="color:var(--tom);font-weight:800">Quedan '+it.avail+'</small>':'')+'</div><div class="ctl">'+ctl(it)+'</div>'+(packRows(it)?'<div class="pks">'+packRows(it)+'</div>':'')+'</div>';
 }
-function topItems(){return items.filter(function(it){return it.top>0;}).sort(function(a,b){return b.top-a.top;}).slice(0,8);}
+function topItems(){return items.filter(function(it){return it.top>0;}).sort(function(a,b){return b.top-a.top;}).slice(0,5);}
 function draw(){
   $('#shop').textContent=info.name||'Tienda';document.title=(info.name||'Tienda')+' · Tienda en línea';
   var sw=$('#sw');sw.classList.toggle('on',ui.photos);sw.setAttribute('aria-pressed',ui.photos?'true':'false');$('#swt').textContent=ui.photos?'Fotos':'Sin fotos';
@@ -206,8 +206,8 @@ function draw(){
   h+='<input class="search" id="q" aria-label="Buscar producto" type="search" placeholder="Buscar producto…" value="'+esc(ui.q)+'" autocomplete="off">';
   var tp=(!ui.q.trim()&&!ui.cat)?topItems():[];
   if(tp.length>=3){
-    h+='<section class="tops" aria-labelledby="tops-t"><h2 id="tops-t">Lo más vendido</h2>';
-    if(ui.photos)h+='<div class="trow">'+tp.map(function(it,i){return card(it).replace('<div class="ph"','<span class="trank">#'+(i+1)+'</span><div class="ph"');}).join('')+'</div>';
+    h+='<section class="tops" aria-labelledby="tops-t"><h2 id="tops-t">Podrían interesarte</h2>';
+    if(ui.photos)h+='<div class="trow">'+tp.map(card).join('')+'</div>';
     else h+='<div class="list">'+tp.map(rowOf).join('')+'</div>';
     h+='</section>';
   }
@@ -223,6 +223,21 @@ function draw(){
   $('#app').innerHTML=h;
   if(keep){var qi=$('#q');qi.focus();try{qi.setSelectionRange(pos,pos);}catch(e){}}
   bar();if(ui.sheet)sheet();
+  autoRow();
+}
+// Desliza solo la fila "Podrían interesarte"; se detiene unos segundos si la persona la toca.
+var rowTimer=null,rowHold=0;
+function autoRow(){
+  clearInterval(rowTimer);var r=$('.trow');
+  if(!r||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return;
+  var hold=function(){rowHold=Date.now()+8000;};
+  r.addEventListener('pointerdown',hold,{passive:true});r.addEventListener('touchstart',hold,{passive:true});r.addEventListener('wheel',hold,{passive:true});
+  rowTimer=setInterval(function(){
+    if(Date.now()<rowHold||document.hidden||ui.sheet)return;
+    var c=r.querySelector('.card');if(!c)return;var step=c.offsetWidth+12;
+    if(r.scrollLeft+r.clientWidth>=r.scrollWidth-4)r.scrollTo({left:0,behavior:'smooth'});
+    else r.scrollBy({left:step,behavior:'smooth'});
+  },3000);
 }
 function bar(){
   var n=count(),b=$('#bar');b.style.display=(n&&!ui.sheet&&info.open)?'block':'none';
