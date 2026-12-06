@@ -418,10 +418,11 @@ function setSync(s){syncState=s;updateSyncChip();}
 function updateSyncChip(){
   var c=$('#sync-chip');if(!c)return;
   var t,k;
-  if(!DB){t='● Solo local';k='';}
+  if(!DB){t=swMsgOn()?'✓ App actualizada':'● Solo local';k=swMsgOn()?'ok':'';}
   else if(!canWrite){t='● Solo lectura';k='warn';}
   else if(syncState==='error'||syncState==='slow'){t='● Sin conexión'+(dirtyCount()?' ('+dirtyCount()+')':'');k='bad';}
   else if(dirtyCount()){t='● Pendiente ('+dirtyCount()+')';k='warn';}
+  else if(swMsgOn()){t='✓ App actualizada';k='ok';}
   else if(syncState==='ok'){t='● Sincronizado';k='ok';}
   else{t='● Conectando…';k='warn';}
   c.textContent=t;c.className='chip '+k;
@@ -1403,6 +1404,7 @@ function viewAjustes(){
   '<button class="btn primary big" data-act="settings-save">Guardar ajustes</button></div>':'')+
   '<div class="card"><h2>Sincronización</h2><p class="help">'+cloud+'</p>'+(DB?'<button class="btn" data-act="sync-now">Sincronizar ahora</button>':'')+'</div>'+
   (sbOn()?usersCard():'<div class="card"><h2>Acceso (PIN)</h2><p class="help">Pide un PIN al abrir la app. El administrador ve todo; el vendedor solo ve Caja y Cierre. Es un bloqueo sencillo, no un sistema de seguridad completo.</p><label>PIN del administrador (4 a 8 números)<input id="a-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="'+(s.pinA?'•••• (configurado, escribe otro para cambiarlo)':'Sin PIN')+'"></label><label>PIN del vendedor<input id="v-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="'+(s.pinV?'•••• (configurado)':'Sin PIN: el vendedor entra sin código')+'"></label><button class="btn primary big" data-act="pin-save">Guardar PIN</button>'+(s.pinA?'<div class="btns"><button class="btn danger" data-act="pin-clear">Quitar el bloqueo</button></div>':'')+'</div>')+
+  '<div class="card"><h2>App</h2><p class="help">La app abre aunque no haya internet y se actualiza sola. Usa este botón solo si crees que te falta una versión nueva.</p><button class="btn" data-act="sw-check">Buscar actualización</button></div>'+
   '<div class="card"><h2>Respaldo</h2><p class="help">Guarda una copia de todos tus datos. Puedes restaurarla en otro dispositivo.</p><div class="btns"><button class="btn" data-act="backup-dl">Descargar respaldo</button><button class="btn" data-act="backup-copy">Copiar respaldo</button></div>'+
   '<label>Restaurar desde archivo<input type="file" id="restorefile" accept=".json,application/json"></label><div class="btns"><button class="btn" data-act="csv-dl">Ventas (.csv)</button><button class="btn" data-act="csv-copy">Copiar ventas</button></div></div>';
 }
@@ -1481,6 +1483,12 @@ var H={
   'modal-close':function(){closeModal();},
   'rep-tab':function(t){ui.repTab=t.dataset.k;render();},
   'rep-per':function(t){ui.repPer=t.dataset.k;render();},
+  'sw-check':function(){
+    if(!swReg){toast('Las actualizaciones automáticas funcionan en la app publicada');return;}
+    if(swNew){if(!swApply(true))toast('Se actualizará al terminar la venta');return;}
+    toast('Buscando…');
+    swReg.update().then(function(){if(!swReg.installing&&!swNew){toast('Ya tienes la última versión');return;}toast('Descargando versión nueva…');var t=setInterval(function(){if(swNew){clearInterval(t);swApply(true);}},300);setTimeout(function(){clearInterval(t);},15000);})
+      .catch(function(){toast('Sin conexión: inténtalo luego');});},
   'hdr-toggle':function(){hdrBig(!$('#hrow2').classList.contains('big'));},
   'inv-sub':function(t){ui.invSub=t.dataset.k||null;render();window.scrollTo(0,0);},
   'init-fix':function(){var f=ui.initFix;if(!f)return;f.ids.forEach(function(k){var e=S.entries[k];if(e)put('entries',Object.assign({},e,{cost:f.cost}));});ui.initFix=null;closeModal();toast('Compra inicial actualizada a '+fmt(f.cost));},
@@ -1644,6 +1652,36 @@ function hdrBig(on){var r=$('#hrow2');if(!r)return;r.classList.toggle('big',!!on
   var y0=null;r.addEventListener('touchstart',function(e){y0=e.touches[0].clientY;},{passive:true});
   r.addEventListener('touchmove',function(e){if(y0==null)return;var d=e.touches[0].clientY-y0;if(d>28){hdrBig(true);y0=null;}else if(d<-28){hdrBig(false);y0=null;}},{passive:true});
   r.addEventListener('touchend',function(){y0=null;},{passive:true});})();
+
+/* ---------- copia sin conexión (service worker) ---------- */
+// La app abre desde una copia guardada en el teléfono. Cuando hay versión nueva se descarga por detrás
+// y se aplica sola en un momento seguro: al volver a la app o sin venta a medias.
+var swReg=null,swApplying=false,swNew=false,swMsgUntil=0,swMsgPending=false;
+try{if(sessionStorage.getItem('mercado.upd')){sessionStorage.removeItem('mercado.upd');swMsgPending=true;}}catch(e){}
+function swMsgOn(){
+  if(swMsgPending&&!dirtyCount()){swMsgPending=false;swMsgUntil=Date.now()+3000;setTimeout(updateSyncChip,3100);}
+  return Date.now()<swMsgUntil;
+}
+function swSafe(){var a=document.activeElement;return !ui.cart.length&&!$('#modal-root').innerHTML&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
+function swApply(force){
+  if(!swNew||swApplying)return false;
+  if(!force&&!swSafe())return false;
+  swApplying=true;try{sessionStorage.setItem('mercado.upd','1');}catch(e){}
+  location.reload();return true;
+}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  var swHad=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(function(reg){swReg=reg;}).catch(function(){});
+  // La copia nueva ya está guardada y en control: falta recargar la página en un momento seguro.
+  navigator.serviceWorker.addEventListener('controllerchange',function(){if(!swHad){swHad=true;return;}swNew=true;if(document.hidden)swApply();});
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){swApply();return;}
+    if(swApply())return;
+    if(swReg)swReg.update().catch(function(){});
+  });
+  setInterval(function(){if(!document.hidden)swApply();},20000);
+  setInterval(function(){if(swReg&&!document.hidden)swReg.update().catch(function(){});},30*60000);
+}
 document.addEventListener('click',function(e){
   if(e.target.classList&&e.target.classList.contains('scrim')){closeModal();return;}
   var t=e.target.closest?e.target.closest('[data-act]'):null;if(!t)return;
