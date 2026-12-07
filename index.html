@@ -981,7 +981,7 @@ function cajaDay(day,T){
   for(k in S.sales){x=S.sales[k];if(x.del||x.day!==day||x.ts>T)continue;R.ven.cup+=(x.pay.cup||0)-(x.change||0);R.ven.usd+=x.pay.usd||0;R.ven.tr+=x.pay.tr||0;}
   for(k in S.expenses){x=S.expenses[k];var ea=expAcct(x);if(x.del||!ea||isF(ea)||x.day!==day||x.ts>T)continue;R.gas[ea]+=x.amount;}
   for(k in S.entries){x=S.entries[k];var ep=entPay(x);if(x.del||x.ts<o||x.ts>T||x.fund==='aporte'||isF(ep)||(x.type!=='entrada'&&x.type!=='inicial')||dayKey(x.ts)!==day)continue;R.com[ep]+=x.qty*(x.cost||0);}
-  for(k in S.caja){x=S.caja[k];if(x.del||x.kind!=='mov'||isF(x.acct)||x.day!==day||x.ts>T)continue;if(x.amount>=0)R.min[x.acct]+=x.amount;else R.mout[x.acct]-=x.amount;}
+  for(k in S.caja){x=S.caja[k];if(x.del||x.kind!=='mov'||isF(x.acct)||x.day!==day||(day===dayKey(Date.now())&&x.ts>T))continue;if(x.amount>=0)R.min[x.acct]+=x.amount;else R.mout[x.acct]-=x.amount;}
   R.dif=z3();for(k in S.caja){x=S.caja[k];if(x.del||x.kind!=='arqueo'||x.first||!x.dif||(x.day||dayKey(x.ts))!==day||(day===dayKey(Date.now())&&x.ts>T))continue;['cup','usd','tr'].forEach(function(c){R.dif[c]+=x.dif[c]||0;});}
   ['cup','usd','tr'].forEach(function(c){R.exp[c]=r2((c==='cup'?R.ap:0)+R.ven[c]+R.min[c]-R.gas[c]-R.com[c]-R.mout[c]+R.dif[c]);});
   return R;
