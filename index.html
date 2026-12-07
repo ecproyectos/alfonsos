@@ -982,7 +982,7 @@ function cajaDay(day,T){
   for(k in S.expenses){x=S.expenses[k];var ea=expAcct(x);if(x.del||!ea||isF(ea)||x.day!==day||x.ts>T)continue;R.gas[ea]+=x.amount;}
   for(k in S.entries){x=S.entries[k];var ep=entPay(x);if(x.del||x.ts<o||x.ts>T||x.fund==='aporte'||isF(ep)||(x.type!=='entrada'&&x.type!=='inicial')||dayKey(x.ts)!==day)continue;R.com[ep]+=x.qty*(x.cost||0);}
   for(k in S.caja){x=S.caja[k];if(x.del||x.kind!=='mov'||isF(x.acct)||x.day!==day||x.ts>T)continue;if(x.amount>=0)R.min[x.acct]+=x.amount;else R.mout[x.acct]-=x.amount;}
-  R.dif=z3();for(k in S.caja){x=S.caja[k];if(x.del||x.kind!=='arqueo'||x.first||!x.dif||dayKey(x.ts)!==day||x.ts>T)continue;['cup','usd','tr'].forEach(function(c){R.dif[c]+=x.dif[c]||0;});}
+  R.dif=z3();for(k in S.caja){x=S.caja[k];if(x.del||x.kind!=='arqueo'||x.first||!x.dif||(x.day||dayKey(x.ts))!==day||(day===dayKey(Date.now())&&x.ts>T))continue;['cup','usd','tr'].forEach(function(c){R.dif[c]+=x.dif[c]||0;});}
   ['cup','usd','tr'].forEach(function(c){R.exp[c]=r2((c==='cup'?R.ap:0)+R.ven[c]+R.min[c]-R.gas[c]-R.com[c]-R.mout[c]+R.dif[c]);});
   return R;
 }
@@ -1002,7 +1002,7 @@ function cajaCard(day){
   if(movs.length)h+='<div style="margin-top:10px">'+movs.map(function(m){var u=m.acct==='usd'||m.acct==='fusd';return '<div class="row"><span>'+esc(m.desc)+' <small class="muted">'+hhmm(m.ts)+' · '+ACCT[m.acct]+'</small></span><span class="'+(m.amount<0?'neg':'pos')+'">'+(m.amount<0?'−':'+')+(u?fmt(Math.abs(m.amount))+' USD':money(Math.abs(m.amount)))+' <button class="chip" data-act="mov-del" data-id="'+m.id+'">✕</button></span></div>';}).join('')+'</div>';
   h+='</div>';
   if(role()==='admin')h+='<div class="card"><h2>Fondo de inversión (guardado)</h2>'+row('Efectivo',money(F.cup))+row('Dólares',fmt(F.usd)+' USD')+row('Transferencias',money(F.tr))+row('Total',money(eqCUP(F)),'sum')+'<p class="help" style="margin:6px 0 0">Recibe lo que sobra de la caja al cerrar. De aquí salen las compras de mercancía, otros gastos y, más adelante, los repartos.</p></div>';
-  var arqs=arqList().reverse();if(!adm)arqs=arqs.filter(function(a){return dayKey(a.ts)===day;});
+  var arqs=arqList().reverse();if(!adm)arqs=arqs.filter(function(a){return (a.day||dayKey(a.ts))===day;});
   if(arqs.length){var acc=0;arqs.forEach(function(a){if(!a.first)acc+=eqCUP(a.dif);});acc=r2(acc);
     h+='<div class="card"><h2>Arqueos</h2>'+(adm?row('Diferencia acumulada','<span class="'+(acc<0?'neg':acc>0?'pos':'')+'">'+(acc<0?'Faltan ':acc>0?'Sobran ':'')+money(Math.abs(acc))+'</span>','sum'):'')+arqs.slice(0,10).map(function(a){var d=eqCUP(a.dif);return '<div class="row"><span>'+shortDate(a.ts)+' '+hhmm(a.ts)+(a.who?' <small class="muted">· '+esc(a.who.split('@')[0])+'</small>':'')+(a.note?'<br><small class="muted">'+esc(a.note)+'</small>':'')+'</span><span>'+(a.first?'<small class="muted">Saldo inicial</small> '+money(eqCUP(a.cnt)):Math.abs(d)<0.5?'<span class="pos">Cuadra</span>':'<span class="'+(d<0?'neg':'pos')+'">'+(d<0?'Faltan ':'Sobran ')+money(Math.abs(d))+'</span>')+'</span></div>';}).join('')+'</div>';}
   return h;
