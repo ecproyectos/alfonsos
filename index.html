@@ -1042,9 +1042,9 @@ function openArqueo(){
 }
 var BILLS={cup:[20000,10000,5000,2000,1000,500,200,100,50,20,10],usd:[100,50,20,10,5,1]};
 function billsBox(pre,cur,target){
-  return '<details class="bills" data-pre="'+pre+'" data-cur="'+cur+'" data-target="'+target+'"><summary>🧮 Contar billetes '+(cur==='usd'?'USD':'CUP')+'</summary><div class="bg">'+
+  return '<div class="bills" data-pre="'+pre+'" data-cur="'+cur+'" data-target="'+target+'"><button type="button" class="btn" data-act="bills-tog" style="width:100%">🧮 Contar billetes '+(cur==='usd'?'USD':'CUP')+'</button><div class="bbody" hidden><div class="bg">'+
     BILLS[cur].map(function(d){return '<b>'+fmt(d)+'</b><input class="bq" inputmode="numeric" placeholder="0" data-pre="'+pre+'" data-cur="'+cur+'" data-d="'+d+'" aria-label="Billetes de '+d+'"><span id="bs-'+pre+cur+d+'">0</span>';}).join('')+
-    '</div><div class="bt"><span>Total en billetes</span><span id="bt-'+pre+cur+'">0</span></div></details>';
+    '</div><div class="bt"><span>Total en billetes</span><span id="bt-'+pre+cur+'">0</span></div></div></div>';
 }
 function billsOf(pre,cur){var o={},n=0;document.querySelectorAll('.bq[data-pre="'+pre+'"][data-cur="'+cur+'"]').forEach(function(i){var q=Math.round(num(i.value));if(q>0){o[i.dataset.d]=q;n++;}});return n?o:null;}
 function billsSum(pre,cur){var t=0;document.querySelectorAll('.bq[data-pre="'+pre+'"][data-cur="'+cur+'"]').forEach(function(i){var q=Math.max(0,Math.round(num(i.value))),d=+i.dataset.d;t+=q*d;var sp=document.getElementById('bs-'+pre+cur+d);if(sp)sp.textContent=q?fmt(q*d):'0';});var bt=document.getElementById('bt-'+pre+cur);if(bt)bt.textContent=fmt(t)+(cur==='usd'?' USD':' CUP');return t;}
@@ -1582,6 +1582,7 @@ var H={
     setTimeout(openClose,350);},
   'close-open':openClose,
   'fc-open':openFondoCount,
+  'bills-tog':function(t){var bx=t.closest('.bills'),bd=bx&&bx.querySelector('.bbody');if(!bd)return;bd.hidden=!bd.hidden;t.classList.toggle('primary',!bd.hidden);if(!bd.hidden){var f=bd.querySelector('.bq');if(f)f.focus();}},
   'fc-save':function(){var A=ui.fc;if(!A)return;if(val('k-cup')===''&&val('k-usd')===''){toast('Escribe lo que contaste');return;}
     var c=fcCnt(),ts=Date.now(),dk=dayKey(ts),d={cup:r2(c.cup-A.exp.cup),usd:r2(c.usd-A.exp.usd),tr:0},nt=val('k-note').trim(),b={},bc=billsOf('k','cup'),bu=billsOf('k','usd');if(bc)b.cup=bc;if(bu)b.usd=bu;
     var fix=$('#k-fix')&&$('#k-fix').checked;
