@@ -88,6 +88,7 @@ nav .nd{position:absolute;top:4px;margin-left:14px;min-width:17px;height:17px;bo
 .tot{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin-top:10px}
 .tot2{color:var(--muted);text-align:right;margin-bottom:10px}
 .payg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}
+.bills{margin:2px 0 10px}.bills summary{cursor:pointer;font-weight:700;color:var(--brand);padding:4px 0;font-size:14px}.bills .bg{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-top:6px}.bills .bg b{text-align:right;font-variant-numeric:tabular-nums}.bills .bg input{margin:0;padding:6px;min-height:0;height:38px;text-align:center}.bills .bg span{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;min-width:70px}.bills .bt{display:flex;justify-content:space-between;font-weight:700;border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 details.smsbox{margin:8px 0 4px}details.smsbox summary{cursor:pointer;font-weight:700;color:var(--brand);padding:6px 0}details.smsbox textarea{min-height:84px;font-size:15px}.smsres{margin-top:6px;font-size:13.5px;font-weight:600}.smsres.ok{color:var(--brand)}.smsres.bad{color:var(--warn)}
 .paystat{padding:10px;border-radius:10px;text-align:center;font-weight:700;margin:4px 0 10px;background:var(--bg)}
 .paystat.ok{background:var(--brand2);color:var(--brand)}.paystat.bad{background:var(--warnbg);color:var(--warn)}
@@ -1009,21 +1010,46 @@ function cajaCard(day){
   var movs=Object.keys(S.caja).map(function(k){return S.caja[k];}).filter(function(c){return !c.del&&c.kind==='mov'&&c.day===day&&!(c.grp&&isF(c.acct)&&c.cat==='tofondo')&&!(c.grp&&!isF(c.acct)&&c.cat==='fromfondo');}).sort(function(a,b){return b.ts-a.ts;});
   if(movs.length)h+='<div style="margin-top:10px">'+movs.map(function(m){var u=m.acct==='usd'||m.acct==='fusd';return '<div class="row"><span>'+esc(m.desc)+' <small class="muted">'+hhmm(m.ts)+' · '+ACCT[m.acct]+'</small></span><span class="'+(m.amount<0?'neg':'pos')+'">'+(m.amount<0?'−':'+')+(u?fmt(Math.abs(m.amount))+' USD':money(Math.abs(m.amount)))+' <button class="chip" data-act="mov-del" data-id="'+m.id+'">✕</button></span></div>';}).join('')+'</div>';
   h+='</div>';
-  if(role()==='admin')h+='<div class="card"><h2>Fondo de inversión (guardado)</h2>'+row('Efectivo',money(F.cup))+row('Dólares',fmt(F.usd)+' USD')+row('Transferencias',money(F.tr))+row('Total',money(eqCUP(F)),'sum')+'<p class="help" style="margin:6px 0 0">Recibe lo que sobra de la caja al cerrar. De aquí salen las compras de mercancía, otros gastos y, más adelante, los repartos.</p></div>';
+  if(role()==='admin')h+='<div class="card"><h2>Fondo de inversión (guardado)</h2>'+row('Efectivo',money(F.cup))+row('Dólares',fmt(F.usd)+' USD')+row('Transferencias',money(F.tr))+row('Total',money(eqCUP(F)),'sum')+(function(){var lc=fcList()[0];return lc?'<p class="help" style="margin:6px 0 0">Último conteo: '+shortDate(lc.ts)+' '+hhmm(lc.ts)+' · '+(Math.abs(eqCUP(lc.dif))<0.5?'<span class="pos">cuadró</span>':'<span class="'+(eqCUP(lc.dif)<0?'neg':'pos')+'">'+(eqCUP(lc.dif)<0?'faltaban ':'sobraban ')+money(Math.abs(eqCUP(lc.dif)))+'</span>')+(lc.bills?'<br>🧮 '+billsTxt(lc.bills):'')+'</p>':'';})()+'<button class="btn" data-act="fc-open" style="width:100%;margin-top:8px">🧮 Contar el fondo</button><p class="help" style="margin:6px 0 0">Recibe lo que sobra de la caja al cerrar. De aquí salen las compras de mercancía, otros gastos y, más adelante, los repartos.</p></div>';
   var arqs=arqList().reverse();if(!adm)arqs=arqs.filter(function(a){return (a.day||dayKey(a.ts))===day;});
   if(arqs.length){var acc=0;arqs.forEach(function(a){if(!a.first)acc+=eqCUP(a.dif);});acc=r2(acc);
-    h+='<div class="card"><h2>Arqueos</h2>'+(adm?row('Diferencia acumulada','<span class="'+(acc<0?'neg':acc>0?'pos':'')+'">'+(acc<0?'Faltan ':acc>0?'Sobran ':'')+money(Math.abs(acc))+'</span>','sum'):'')+arqs.slice(0,10).map(function(a){var d=eqCUP(a.dif);return '<div class="row"><span>'+shortDate(a.ts)+' '+hhmm(a.ts)+(a.who?' <small class="muted">· '+esc(a.who.split('@')[0])+'</small>':'')+(a.note?'<br><small class="muted">'+esc(a.note)+'</small>':'')+'</span><span>'+(a.first?'<small class="muted">Saldo inicial</small> '+money(eqCUP(a.cnt)):Math.abs(d)<0.5?'<span class="pos">Cuadra</span>':'<span class="'+(d<0?'neg':'pos')+'">'+(d<0?'Faltan ':'Sobran ')+money(Math.abs(d))+'</span>')+'</span></div>';}).join('')+'</div>';}
+    h+='<div class="card"><h2>Arqueos</h2>'+(adm?row('Diferencia acumulada','<span class="'+(acc<0?'neg':acc>0?'pos':'')+'">'+(acc<0?'Faltan ':acc>0?'Sobran ':'')+money(Math.abs(acc))+'</span>','sum'):'')+arqs.slice(0,10).map(function(a){var d=eqCUP(a.dif);return '<div class="row"><span>'+shortDate(a.ts)+' '+hhmm(a.ts)+(a.who?' <small class="muted">· '+esc(a.who.split('@')[0])+'</small>':'')+(a.note?'<br><small class="muted">'+esc(a.note)+'</small>':'')+(a.bills?'<br><small class="muted">🧮 '+billsTxt(a.bills)+'</small>':'')+'</span><span>'+(a.first?'<small class="muted">Saldo inicial</small> '+money(eqCUP(a.cnt)):Math.abs(d)<0.5?'<span class="pos">Cuadra</span>':'<span class="'+(d<0?'neg':'pos')+'">'+(d<0?'Faltan ':'Sobran ')+money(Math.abs(d))+'</span>')+'</span></div>';}).join('')+'</div>';}
   return h;
+}
+function fcList(){return Object.keys(S.caja).map(function(k){return S.caja[k];}).filter(function(c){return !c.del&&c.kind==='fconteo';}).sort(function(a,b){return b.ts-a.ts;});}
+function openFondoCount(){
+  if(role()!=='admin')return;var F=cajaCalc(Date.now()).fondo;ui.fc={exp:{cup:F.cup,usd:F.usd}};
+  openModal('<h2>Contar el fondo de inversión</h2><p class="help">Cuenta el efectivo y los dólares guardados del fondo. Las transferencias no se cuentan aquí.</p>'+
+    '<label>Efectivo CUP contado <small class="muted">(debería haber '+fmt(F.cup)+')</small><input id="k-cup" inputmode="decimal"></label>'+billsBox('k','cup','k-cup')+
+    '<label>Dólares contados <small class="muted">(debería haber '+fmt(F.usd)+')</small><input id="k-usd" inputmode="decimal"></label>'+billsBox('k','usd','k-usd')+
+    '<div class="card" id="k-prev"></div><label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="k-fix" style="width:auto;min-height:0"> Ajustar el fondo a lo contado (anota la diferencia como faltante o sobrante)</label>'+
+    '<label>Nota<input id="k-note" autocomplete="off" placeholder="Opcional"></label><button class="btn primary big" data-act="fc-save">Guardar conteo</button>');
+  fcPrev();
+}
+function fcCnt(){return {cup:num(val('k-cup')),usd:num(val('k-usd')),tr:0};}
+function fcPrev(){
+  var b=$('#k-prev');if(!b||!ui.fc)return;var c=fcCnt(),E=ui.fc.exp,d={cup:r2(c.cup-E.cup),usd:r2(c.usd-E.usd),tr:0},f=function(v,u){return Math.abs(v)<0.005?'<span class="pos">cuadra</span>':'<span class="'+(v<0?'neg':'pos')+'">'+(v<0?'faltan ':'sobran ')+fmt(Math.abs(v))+' '+u+'</span>';},t=eqCUP(d);
+  b.innerHTML=row('Efectivo CUP',f(d.cup,'CUP'))+row('Dólares',f(d.usd,'USD'))+row('Total',Math.abs(t)<0.5?'<span class="pos">Cuadra</span>':'<span class="'+(t<0?'neg':'pos')+'">'+(t<0?'Faltan ':'Sobran ')+money(Math.abs(t))+'</span>','sum');
 }
 function openArqueo(){
   var E=cajaDay(dayKey(Date.now()),Date.now()).exp,R={arq:true};ui.arq={exp:E,first:false};
   openModal('<h2>Arqueo de caja</h2><p class="help">'+'Cuenta el dinero de la caja (incluido el fondo de cambio) y escribe lo que hay de verdad.'+'</p>'+
-    '<label>Efectivo CUP contado'+(R.arq?' <small class="muted">(debería haber '+fmt(E.cup)+')</small>':'')+'<input id="q-cup" inputmode="decimal"></label>'+
-    '<label>Dólares contados'+(R.arq?' <small class="muted">(debería haber '+fmt(E.usd)+')</small>':'')+'<input id="q-usd" inputmode="decimal"></label>'+
+    '<label>Efectivo CUP contado'+(R.arq?' <small class="muted">(debería haber '+fmt(E.cup)+')</small>':'')+'<input id="q-cup" inputmode="decimal"></label>'+billsBox('q','cup','q-cup')+
+    '<label>Dólares contados'+(R.arq?' <small class="muted">(debería haber '+fmt(E.usd)+')</small>':'')+'<input id="q-usd" inputmode="decimal"></label>'+billsBox('q','usd','q-usd')+
     '<label>Transferencias recibidas'+(R.arq?' <small class="muted">(debería haber '+fmt(E.tr)+')</small>':'')+'<input id="q-tr" inputmode="decimal"></label>'+
     '<div class="card" id="q-prev"></div><label>Nota<input id="q-note" autocomplete="off" placeholder="Opcional"></label><button class="btn primary big" data-act="arq-save">Guardar arqueo</button>');
   arqPrev();setTimeout(function(){var e=$('#q-cup');if(e)e.focus();},60);
 }
+var BILLS={cup:[20000,10000,5000,2000,1000,500,200,100,50,20,10],usd:[100,50,20,10,5,1]};
+function billsBox(pre,cur,target){
+  return '<details class="bills" data-pre="'+pre+'" data-cur="'+cur+'" data-target="'+target+'"><summary>🧮 Contar billetes '+(cur==='usd'?'USD':'CUP')+'</summary><div class="bg">'+
+    BILLS[cur].map(function(d){return '<b>'+fmt(d)+'</b><input class="bq" inputmode="numeric" placeholder="0" data-pre="'+pre+'" data-cur="'+cur+'" data-d="'+d+'" aria-label="Billetes de '+d+'"><span id="bs-'+pre+cur+d+'">0</span>';}).join('')+
+    '</div><div class="bt"><span>Total en billetes</span><span id="bt-'+pre+cur+'">0</span></div></details>';
+}
+function billsOf(pre,cur){var o={},n=0;document.querySelectorAll('.bq[data-pre="'+pre+'"][data-cur="'+cur+'"]').forEach(function(i){var q=Math.round(num(i.value));if(q>0){o[i.dataset.d]=q;n++;}});return n?o:null;}
+function billsSum(pre,cur){var t=0;document.querySelectorAll('.bq[data-pre="'+pre+'"][data-cur="'+cur+'"]').forEach(function(i){var q=Math.max(0,Math.round(num(i.value))),d=+i.dataset.d;t+=q*d;var sp=document.getElementById('bs-'+pre+cur+d);if(sp)sp.textContent=q?fmt(q*d):'0';});var bt=document.getElementById('bt-'+pre+cur);if(bt)bt.textContent=fmt(t)+(cur==='usd'?' USD':' CUP');return t;}
+function billsInput(t){var pre=t.dataset.pre,cur=t.dataset.cur,box=t.closest('.bills'),tot=billsSum(pre,cur),tg=box&&$('#'+box.dataset.target);if(tg)tg.value=tot?String(tot):'';if(pre==='q')arqPrev();else if(pre==='k')fcPrev();}
+function billsTxt(b){if(!b)return '';var t=[];['cup','usd'].forEach(function(c){if(b[c])Object.keys(b[c]).sort(function(x,y){return y-x;}).forEach(function(d){t.push(b[c][d]+'×'+fmt(+d)+(c==='usd'?' USD':''));});});return t.join(' · ');}
 function arqCnt(){return {cup:num(val('q-cup')),usd:num(val('q-usd')),tr:num(val('q-tr'))};}
 function arqPrev(){
   var b=$('#q-prev');if(!b||!ui.arq)return;var c=arqCnt(),E=ui.arq.exp;
@@ -1551,10 +1577,17 @@ var H={
   'arq-open':openArqueo,
   'arq-save':function(){var A=ui.arq;if(!A)return;var c=arqCnt(),ts=Date.now();if(val('q-cup')===''&&val('q-usd')===''&&val('q-tr')===''){toast('Escribe lo que contaste');return;}
     var d={cup:r2(c.cup-A.exp.cup),usd:r2(c.usd-A.exp.usd),tr:r2(c.tr-A.exp.tr)};
-    put('caja',Object.assign({id:uid(),kind:'arqueo',ts:ts,day:dayKey(ts),cnt:c,exp:A.exp,dif:d,note:val('q-note').trim(),who:sess&&sess.email||''},A.first?{first:true}:{}));
+    put('caja',Object.assign({id:uid(),kind:'arqueo',ts:ts,day:dayKey(ts),cnt:c,exp:A.exp,dif:d,note:val('q-note').trim(),who:sess&&sess.email||''},(function(){var b={},bc=billsOf('q','cup'),bu=billsOf('q','usd');if(bc)b.cup=bc;if(bu)b.usd=bu;return bc||bu?{bills:b}:{};})(),A.first?{first:true}:{}));
     ui.arq=null;closeModal();var t=eqCUP(d);toast(A.first?'Saldo inicial guardado':Math.abs(t)<0.5?'Arqueo guardado: la caja cuadra':'Arqueo guardado: '+(t<0?'faltan ':'sobran ')+money(Math.abs(t)));
     setTimeout(openClose,350);},
   'close-open':openClose,
+  'fc-open':openFondoCount,
+  'fc-save':function(){var A=ui.fc;if(!A)return;if(val('k-cup')===''&&val('k-usd')===''){toast('Escribe lo que contaste');return;}
+    var c=fcCnt(),ts=Date.now(),dk=dayKey(ts),d={cup:r2(c.cup-A.exp.cup),usd:r2(c.usd-A.exp.usd),tr:0},nt=val('k-note').trim(),b={},bc=billsOf('k','cup'),bu=billsOf('k','usd');if(bc)b.cup=bc;if(bu)b.usd=bu;
+    var fix=$('#k-fix')&&$('#k-fix').checked;
+    put('caja',Object.assign({id:uid(),kind:'fconteo',ts:ts,day:dk,cnt:c,exp:A.exp,dif:d,note:nt,who:sess&&sess.email||''},bc||bu?{bills:b}:{},fix?{fixed:true}:{}));
+    if(fix){if(Math.abs(d.cup)>=0.005)mv(ts,dk,'ajuste','fcup',d.cup,(d.cup<0?'Faltante':'Sobrante')+' en conteo del fondo'+(nt?' · '+nt:''));if(Math.abs(d.usd)>=0.005)mv(ts,dk,'ajuste','fusd',d.usd,(d.usd<0?'Faltante':'Sobrante')+' en conteo del fondo'+(nt?' · '+nt:''));}
+    ui.fc=null;closeModal();var t=eqCUP(d);toast(Math.abs(t)<0.5?'Conteo guardado: el fondo cuadra':'Conteo guardado: '+(t<0?'faltan ':'sobran ')+money(Math.abs(t))+(fix?' (ajustado)':''));},
   'close-save':function(){var C=ui.close,v=closeVals();if(!C||!v)return;if(v.cup<0){toast('No alcanza el efectivo: revisa los montos');return;}
     var ts=Date.now(),d=C.day,g=uid();
     if(v.p>0)mv(ts,d,'salario','cup',-v.p,'Pago de salario');
@@ -1700,7 +1733,9 @@ document.addEventListener('click',function(e){
 document.addEventListener('input',function(e){
   var t=e.target;
   if(t.id==='q'){ui.q=t.value;render();}
+  else if(t.classList&&t.classList.contains('bq')){billsInput(t);}
   else if(t.id==='q-cup'||t.id==='q-usd'||t.id==='q-tr'){arqPrev();}
+  else if(t.id==='k-cup'||t.id==='k-usd'){fcPrev();}
   else if(t.id&&t.id.indexOf('c-')===0){closePrev();}
   else if(t.id==='invq'){ui.invQ=t.value;render();}
   else if(t.classList.contains('lq')||t.classList.contains('lp')){
