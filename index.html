@@ -311,6 +311,7 @@ async function sbPull(){
     if(max){try{localStorage.setItem(SBC,max);}catch(e){}}
     if(sbFirst){
       sbFirst=false;
+      if(!cur)
       COLS.forEach(function(col){
         if(col==='config'){if(S.settings.u>0&&!(seen.config&&seen.config.main))S.dirty['config/main']=1;return;}
         Object.keys(S[col]).forEach(function(id){if(!(seen[col]&&seen[col][id]))S.dirty[col+'/'+id]=1;});
