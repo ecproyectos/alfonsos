@@ -422,12 +422,12 @@ function updateSyncChip(){
   var t,k;
   if(!DB){t=swMsgOn()?'✓ App actualizada':'● Solo local';k=swMsgOn()?'ok':'';}
   else if(!canWrite){t='● Solo lectura';k='warn';}
-  else if(syncState==='error'||syncState==='slow'){t='● Sin conexión'+(dirtyCount()?' ('+dirtyCount()+')':'');k='bad';}
-  else if(dirtyCount()){t='● Pendiente ('+dirtyCount()+')';k='warn';}
+  else if(syncState==='error'||syncState==='slow'){t='● Sin conexión';k='bad';}
+  else if(dirtyCount()){t='● Guardando…';k='warn';}
   else if(swMsgOn()){t='✓ App actualizada';k='ok';}
   else if(syncState==='ok'){t='● Sincronizado';k='ok';}
   else{t='● Conectando…';k='warn';}
-  c.textContent=t;c.className='chip '+k;
+  c.textContent=t;c.className='chip '+k;c.title=dirtyCount()?dirtyCount()+' cambios por subir':'';
 }
 function scheduleFlush(){if(!DB||flushTimer)return;flushTimer=setTimeout(function(){flushTimer=null;flush();},400);}
 function retryLater(){if(retryTimer)return;retryTimer=setTimeout(function(){retryTimer=null;flush();},15000);}
