@@ -1,7 +1,7 @@
 {
   "name": "Alfonsos Mercado",
   "short_name": "Alfonsos",
-  "id": "/alfonsos/",
+  "id": "/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
